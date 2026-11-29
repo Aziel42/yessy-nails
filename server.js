@@ -126,6 +126,15 @@ app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// ── Rutas de archivo admin antes del fallback SPA ───────────────
+app.get('/admin', (_req, res) => {
+    res.sendFile(resolve(__dirname, 'public', 'admin.html'));
+});
+
+app.get('/admin.html', (_req, res) => {
+    res.sendFile(resolve(__dirname, 'public', 'admin.html'));
+});
+
 // ── SPA Fallback: servir index.html para rutas no-API ───────────
 app.get(/^(?!\/api).*/, (_req, res) => {
     res.sendFile(resolve(__dirname, 'public', 'index.html'));

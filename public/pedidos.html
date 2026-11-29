@@ -188,6 +188,39 @@
         .store-alert.success { background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; }
         .store-alert.error   { background: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; }
         .store-alert.info    { background: #FFF8E1; color: #E65100; border: 1px solid #FFCC80; }
+
+        /* ── Indicadores de Stock ──────────────────────────────── */
+        .stock-badge {
+            font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.5rem;
+            border-radius: 8px; display: inline-block;
+        }
+        .stock-badge-ok     { background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; }
+        .stock-badge-low    { background: #FFF3E0; color: #E65100; border: 1px solid #FFCC80; animation: pulse-low 1.5s ease-in-out infinite; }
+        .stock-badge-empty  { background: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; }
+
+        @keyframes pulse-low {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .stock-indicator {
+            margin: 0.35rem 0 0.5rem;
+            font-size: 0.75rem;
+        }
+
+        .btn-reposicion {
+            background: #FF9800 !important;
+            color: #fff !important;
+            font-size: 0.75rem;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .btn-reposicion:hover {
+            background: #F57C00 !important;
+            opacity: 1;
+        }
+        .btn-reposicion:active {
+            transform: scale(0.95);
+        }
     </style>
 </head>
 <body>
@@ -442,397 +475,6 @@
     <script src="js/sounds.js"></script>
     <script src="js/client-auth.js"></script>
     <script src="js/main.js"></script>
-    <script>
-    // ================================================================
-    // YESSY NAILS — Tienda & Pedidos (pedidos.html inline script)
-    // ================================================================
-    const STORE = (() => {
-        // ── Catálogo de productos (estático / editable) ───────────
-        const PRODUCTS = [
-            { id: 1, nombre: 'Polvo Acrílico Clear 30g',         categoria: 'Acrílico',   precio: 85,  emoji: '🧪', desc: 'Polvo acrílico transparente de alta cobertura. Ideal para encapsulados y extensiones.', disponible: true },
-            { id: 2, nombre: 'Polvo Acrílico Natural 30g',       categoria: 'Acrílico',   precio: 85,  emoji: '🧪', desc: 'Tono natural camouflage, cubre perfectamente la uña natural.', disponible: true },
-            { id: 3, nombre: 'Líquido Monómero 60 ml',           categoria: 'Acrílico',   precio: 110, emoji: '💧', desc: 'Monómero de baja fragancia para mezcla ideal con polvo acrílico.', disponible: true },
-            { id: 4, nombre: 'Gel Constructor UV/LED Claro 15g', categoria: 'Geles',      precio: 130, emoji: '✨', desc: 'Gel constructor para extensiones y rellenos. Cura en 60 seg con LED.', disponible: true },
-            { id: 5, nombre: 'Top Coat Gel Sin Limpieza 15ml',   categoria: 'Geles',      precio: 95,  emoji: '💅', desc: 'Sellador final de alto brillo sin residuo pegajoso.', disponible: true },
-            { id: 6, nombre: 'Base Coat Rubber Pink 10ml',       categoria: 'Geles',      precio: 90,  emoji: '💅', desc: 'Base gomosa de adherencia extrema. Protege la uña natural.', disponible: true },
-            { id: 7, nombre: 'Limas Karton 100/180 (paquete 10)',categoria: 'Accesorios', precio: 55,  emoji: '📏', desc: 'Limas de cartón profesionales para acrílico y gel. Pack 10 piezas.', disponible: true },
-            { id: 8, nombre: 'Pincel Kolinsky #8',               categoria: 'Accesorios', precio: 180, emoji: '🖌️', desc: 'Pincel de pelo de kolinsky para acrílico. Punta fina y belly redondo.', disponible: true },
-            { id: 9, nombre: 'Polygel Kit Starter (2 tonos)',    categoria: 'Novedades',  precio: 320, emoji: '🌟', desc: 'Kit de inicio con 2 tubos Polygel (claro y nude), doble cara y slip solution.', disponible: true },
-            { id:10, nombre: 'Glitter Holográfico Set 12 colores',categoria: 'Novedades', precio: 145, emoji: '🌈', desc: 'Set 12 glitters holográficos para diseños artísticos y nail art.', disponible: true },
-            { id:11, nombre: 'Tipsador X Caja (550 Tips)',       categoria: 'Accesorios', precio: 75,  emoji: '🔲', desc: 'Caja 550 tips transparentes tamaños 0-9. Compatibles con acrílico y gel.', disponible: true },
-            { id:12, nombre: 'Lámpara LED 36W Profesional',      categoria: 'Novedades',  precio: 490, emoji: '💡', desc: 'Lámpara LED de 36W. Cura todos los geles y gel polish en 30-60 seg.', disponible: true },
-        ];
-
-        let cart = {}; // { productId: { product, qty } }
-        let tipoEntrega = 'estudio';
-        let deliveryMap = null;
-        let deliveryMarker = null;
-        // Coordenadas base del estudio (Ecatepec)
-        const STUDIO_LAT = 19.5855, STUDIO_LNG = -99.0195;
-
-        function money(v) {
-            return `$${parseFloat(v || 0).toFixed(2)} MXN`;
-        }
-
-        // ── Renderizar catálogo ───────────────────────────────────
-        function renderCatalog(catFilter = 'Todos') {
-            const grid = document.getElementById('products-grid');
-            if (!grid) return;
-
-            const filtered = catFilter === 'Todos'
-                ? PRODUCTS
-                : PRODUCTS.filter(p => p.categoria === catFilter);
-
-            grid.innerHTML = filtered.map(p => `
-                <div class="product-card" data-id="${p.id}">
-                    <div class="product-img">${p.emoji}</div>
-                    <div class="product-body">
-                        <span class="product-badge">${p.categoria}</span>
-                        <div class="product-name">${p.nombre}</div>
-                        <div class="product-desc">${p.desc}</div>
-                        <div class="product-footer">
-                            <span class="product-price">${money(p.precio)}</span>
-                            ${p.disponible
-                                ? `<button class="btn-add-cart" onclick="STORE.addToCart(${p.id})">+ Agregar</button>`
-                                : `<span class="out-of-stock">Sin stock</span>`
-                            }
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        // ── Carrito ───────────────────────────────────────────────
-        function addToCart(productId) {
-            const product = PRODUCTS.find(p => p.id === productId);
-            if (!product || !product.disponible) return;
-
-            if (cart[productId]) {
-                cart[productId].qty += 1;
-            } else {
-                cart[productId] = { product, qty: 1 };
-            }
-            renderCart();
-            showCartFeedback(productId);
-        }
-
-        function changeQty(productId, delta) {
-            if (!cart[productId]) return;
-            cart[productId].qty += delta;
-            if (cart[productId].qty <= 0) {
-                delete cart[productId];
-            }
-            renderCart();
-        }
-
-        function renderCart() {
-            const list   = document.getElementById('cart-items-list');
-            const empty  = document.getElementById('cart-empty-msg');
-            const total  = document.getElementById('cart-total-wrap');
-            const badge  = document.getElementById('cart-count-badge');
-
-            const items = Object.values(cart);
-            const count = items.reduce((s, i) => s + i.qty, 0);
-            const sum   = items.reduce((s, i) => s + i.product.precio * i.qty, 0);
-
-            badge.textContent = count;
-
-            if (items.length === 0) {
-                list.style.display  = 'none';
-                total.style.display = 'none';
-                empty.style.display = 'block';
-                return;
-            }
-
-            empty.style.display = 'none';
-            list.style.display  = 'block';
-            total.style.display = 'block';
-
-            list.innerHTML = items.map(({ product, qty }) => `
-                <li class="cart-item">
-                    <div class="cart-item-info">
-                        <div class="cart-item-name" title="${product.nombre}">${product.nombre}</div>
-                        <div class="cart-item-price">${money(product.precio)} c/u</div>
-                    </div>
-                    <div class="cart-item-qty">
-                        <button class="qty-btn" onclick="STORE.changeQty(${product.id}, -1)">−</button>
-                        <span class="qty-num">${qty}</span>
-                        <button class="qty-btn" onclick="STORE.changeQty(${product.id}, +1)">+</button>
-                    </div>
-                </li>
-            `).join('');
-
-            document.getElementById('cart-total').textContent = money(sum);
-        }
-
-        function showCartFeedback(productId) {
-            const cards = document.querySelectorAll(`.product-card[data-id="${productId}"] .btn-add-cart`);
-            cards.forEach(btn => {
-                const original = btn.textContent;
-                btn.textContent = '✓ Agregado';
-                btn.disabled = true;
-                setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 1200);
-            });
-        }
-
-        // ── Mapa de entrega (Leaflet) ─────────────────────────────
-        function initDeliveryMap() {
-            if (deliveryMap) return; // ya inicializado
-            setTimeout(() => {
-                deliveryMap = L.map('delivery-map').setView([STUDIO_LAT, STUDIO_LNG], 14);
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                    maxZoom: 19
-                }).addTo(deliveryMap);
-
-                // Marcador del estudio (fijo, referencia)
-                L.marker([STUDIO_LAT, STUDIO_LNG], {
-                    icon: L.divIcon({ html: '<div style="font-size:1.4rem;">💅</div>', className: '', iconAnchor: [12, 12] })
-                }).addTo(deliveryMap).bindPopup('Yessy Nails (Estudio)');
-
-                // Marcador arrastrable del cliente
-                deliveryMarker = L.marker([STUDIO_LAT, STUDIO_LNG], { draggable: true }).addTo(deliveryMap);
-                deliveryMarker.bindPopup('Tu punto de entrega — arrástrame').openPopup();
-
-                deliveryMap.invalidateSize();
-            }, 100);
-        }
-
-        function getDeliveryCoords() {
-            if (!deliveryMarker) return { lat: null, lng: null };
-            const ll = deliveryMarker.getLatLng();
-            return { lat: ll.lat, lng: ll.lng };
-        }
-
-        // ── Tipo de entrega ───────────────────────────────────────
-        function setEntrega(tipo) {
-            tipoEntrega = tipo;
-            document.querySelectorAll('.entrega-tab').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.tipo === tipo);
-            });
-            const mapWrap  = document.getElementById('delivery-map-wrap');
-            const hint     = document.getElementById('delivery-address-hint');
-            const addrGrp  = document.getElementById('delivery-address-group');
-
-            if (tipo === 'punto_medio_domicilio') {
-                mapWrap.style.display  = 'block';
-                hint.style.display     = 'block';
-                addrGrp.style.display  = 'block';
-                initDeliveryMap();
-            } else {
-                mapWrap.style.display  = 'none';
-                hint.style.display     = 'none';
-                addrGrp.style.display  = 'none';
-            }
-        }
-
-        // ── Enviar pedido ─────────────────────────────────────────
-        async function placeOrder() {
-            const alertBox = document.getElementById('order-alert');
-            const btn      = document.getElementById('btn-place-order');
-
-            const nombre   = document.getElementById('order-nombre').value.trim();
-            const telefono = document.getElementById('order-telefono').value.trim();
-            const correo   = document.getElementById('order-correo').value.trim();
-            const direccion= document.getElementById('order-direccion').value.trim();
-
-            const showAlert = (msg, type) => {
-                alertBox.className = `store-alert ${type}`;
-                alertBox.textContent = msg;
-                alertBox.style.display = 'block';
-            };
-
-            if (!nombre)    return showAlert('Ingresa tu nombre completo.', 'error');
-            if (!telefono)  return showAlert('Ingresa tu teléfono / WhatsApp.', 'error');
-            if (Object.keys(cart).length === 0) return showAlert('Tu carrito está vacío.', 'error');
-
-            const items = Object.values(cart).map(({ product, qty }) => ({
-                id: product.id,
-                nombre: product.nombre,
-                precio: product.precio,
-                cantidad: qty
-            }));
-
-            const { lat, lng } = getDeliveryCoords();
-
-            const payload = {
-                nombre_cliente: nombre,
-                telefono_cliente: telefono,
-                correo_cliente: correo || null,
-                items_json: items,
-                tipo_entrega: tipoEntrega,
-                direccion_entrega: tipoEntrega === 'punto_medio_domicilio' ? (direccion || null) : null,
-                lat_entrega: tipoEntrega === 'punto_medio_domicilio' ? lat : null,
-                lng_entrega: tipoEntrega === 'punto_medio_domicilio' ? lng : null,
-                metodo_pago: document.querySelector('input[name="order-metodo-pago"]:checked').value
-            };
-
-            btn.disabled = true;
-            btn.textContent = 'Enviando pedido...';
-            alertBox.style.display = 'none';
-
-            try {
-                const res  = await fetch('/api/pedidos', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const json = await res.json();
-
-                if (json.success && json.data) {
-                    const pedido = json.data;
-                    if (payload.metodo_pago === 'mercadopago') {
-                        await handleMercadoPagoOrderFlow(pedido);
-                    } else {
-                        showOrderConfirmation(pedido);
-                    }
-                    // Limpiar carrito
-                    cart = {};
-                    renderCart();
-                } else {
-                    showAlert(json.message || 'No se pudo registrar el pedido. Inténtalo de nuevo.', 'error');
-                    btn.disabled = false;
-                    btn.textContent = 'Realizar Pedido 🛍️';
-                }
-            } catch (err) {
-                showAlert('Error de conexión. Verifica tu internet e inténtalo de nuevo.', 'error');
-                btn.disabled = false;
-                btn.textContent = 'Realizar Pedido 🛍️';
-            }
-        }
-
-        async function handleMercadoPagoOrderFlow(pedido) {
-            try {
-                const prefRes = await fetch('/api/pagos/crear-preferencia', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        tipo: 'pedido',
-                        referencia_id: pedido.id,
-                        folio: pedido.folio,
-                        titulo: `Pedido Yessy Nails - ${pedido.folio}`,
-                        monto: pedido.total,
-                        correo_cliente: pedido.correo_cliente,
-                        nombre_cliente: pedido.nombre_cliente
-                    })
-                });
-                const prefJson = await prefRes.json();
-                const pref = prefJson.data || {};
-
-                if (!pref.sandbox_simulado && (pref.sandbox_init_point || pref.init_point)) {
-                    window.open(pref.sandbox_init_point || pref.init_point, '_blank', 'noopener');
-                }
-
-                openOrderMpSandboxModal(pedido);
-            } catch (err) {
-                showOrderConfirmation(pedido);
-            }
-        }
-
-        function openOrderMpSandboxModal(pedido) {
-            const modal = document.getElementById('order-mp-sandbox-modal');
-            if (!modal) {
-                showOrderConfirmation(pedido);
-                return;
-            }
-
-            document.getElementById('order-mp-folio').textContent = pedido.folio || `#${pedido.id}`;
-            document.getElementById('order-mp-monto').textContent = `$${Number(pedido.total).toFixed(2)} MXN`;
-            modal.style.display = 'flex';
-
-            const btnConfirm = document.getElementById('btn-order-mp-confirm');
-            const btnCancel  = document.getElementById('btn-order-mp-cancel');
-
-            btnConfirm.onclick = async () => {
-                btnConfirm.disabled = true;
-                btnConfirm.textContent = '⏳ Confirmando...';
-                try {
-                    const confRes = await fetch('/api/pagos/confirmar', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ tipo: 'pedido', id: pedido.id, folio: pedido.folio })
-                    });
-                    const confJson = await confRes.json();
-                    const finalPedido = confJson.success && confJson.data ? { ...pedido, ...confJson.data } : { ...pedido, pago_estado: 'pagado' };
-                    modal.style.display = 'none';
-                    showOrderConfirmation(finalPedido);
-                } catch (e) {
-                    modal.style.display = 'none';
-                    showOrderConfirmation(pedido);
-                }
-            };
-
-            btnCancel.onclick = () => {
-                modal.style.display = 'none';
-                showOrderConfirmation(pedido);
-            };
-        }
-
-        function showOrderConfirmation(pedido) {
-            // Ocultar layout de tienda
-            document.querySelector('.store-layout').style.display = 'none';
-            document.querySelector('.store-hero').style.display = 'none';
-            
-            const view = document.getElementById('order-confirmation-view');
-            view.style.display = 'block';
-            view.scrollIntoView({ behavior: 'smooth' });
-
-            const folioDisplay = pedido.folio || `#${pedido.id}`;
-            const isPaid = pedido.pago_estado === 'pagado';
-
-            const qrImg = document.getElementById('order-conf-qr-img');
-            if (qrImg && pedido.codigo_qr) {
-                qrImg.src = pedido.codigo_qr;
-                qrImg.style.display = 'block';
-            }
-            document.getElementById('order-conf-folio-badge').textContent = folioDisplay;
-            const pagoBadge = document.getElementById('order-conf-pago-badge');
-            pagoBadge.textContent = isPaid ? '✅ PAGADO' : '⏳ PAGO PENDIENTE';
-            pagoBadge.style.background = isPaid ? '#E8F5E9' : '#FFF3E0';
-            pagoBadge.style.color = isPaid ? '#2E7D32' : '#E65100';
-
-            document.getElementById('order-conf-folio').textContent = folioDisplay;
-            document.getElementById('order-conf-nombre').textContent = pedido.nombre_cliente;
-            document.getElementById('order-conf-entrega').textContent = pedido.tipo_entrega === 'estudio' ? 'Estudio' : 'Domicilio';
-            document.getElementById('order-conf-total').textContent = `$${Number(pedido.total).toFixed(2)} MXN`;
-        }
-
-        function closeSuccess() {
-            document.getElementById('order-success-overlay').style.display = 'none';
-        }
-
-        // ── Init ──────────────────────────────────────────────────
-        function init() {
-            renderCatalog();
-
-            // Filtros
-            document.querySelectorAll('.filter-chip').forEach(chip => {
-                chip.addEventListener('click', () => {
-                    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
-                    chip.classList.add('active');
-                    renderCatalog(chip.dataset.cat);
-                });
-            });
-
-            // Tabs de entrega
-            document.querySelectorAll('.entrega-tab').forEach(btn => {
-                btn.addEventListener('click', () => setEntrega(btn.dataset.tipo));
-            });
-
-            // Botón de pedido
-            const orderBtn = document.getElementById('btn-place-order');
-            if (orderBtn) orderBtn.addEventListener('click', placeOrder);
-
-            // Autocompletar nombre y correo desde la sesión
-            if (window.YESSY_AUTH) {
-                window.YESSY_AUTH.autoFillForm(document.querySelector('.cart-panel') || document.body);
-            }
-        }
-
-        return { init, addToCart, changeQty, closeSuccess };
-    })();
-
-    document.addEventListener('DOMContentLoaded', () => STORE.init());
-    </script>
+    <script src="js/pedidos.js"></script>
 </body>
 </html>

@@ -32,7 +32,7 @@
             <!-- Alerta de Error de Login -->
             <div id="login-error-alert" style="display: none; padding: 0.85rem; border-radius: var(--radius-md); background: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; margin-bottom: 1.5rem; font-size: 0.9rem;"></div>
 
-            <form id="admin-login-form" novalidate>
+            <form id="admin-login-form" novalidate method="POST">
                 <div class="form-group" style="text-align: left; margin-bottom: 1.25rem;">
                     <label class="form-label" for="login-email">Correo electrónico</label>
                     <input type="email" id="login-email" name="email" class="form-control" placeholder="tu-correo@ejemplo.com" value="" required autocomplete="email">

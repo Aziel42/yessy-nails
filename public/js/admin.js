@@ -889,8 +889,7 @@ const ADMIN_APP = {
             alert('Error al actualizar pago.');
         }
     },
-
-    deleteAppointment(id) {
+  async deleteAppointment(id) {
         if (!confirm(`¿Eliminar definitivamente la cita #${id}?`)) return;
         try {
             const res = await fetch(`/api/citas/${id}`, {
