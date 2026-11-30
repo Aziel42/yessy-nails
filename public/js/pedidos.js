@@ -7,7 +7,8 @@
 
 const STORE = (() => {
     // ── Catálogo de productos con stock ───────────────────────────
-    const PRODUCTS = [
+    let currentCategoryFilter = 'Todos';
+    let PRODUCTS = [
         { id: 1, nombre: 'Polvo Acrílico Clear 30g',         categoria: 'Acrílico',   precio: 85,  emoji: '🧪', desc: 'Polvo acrílico transparente de alta cobertura. Ideal para encapsulados y extensiones.', stock: 15, stock_minimo: 3, disponible: true },
         { id: 2, nombre: 'Polvo Acrílico Natural 30g',       categoria: 'Acrílico',   precio: 85,  emoji: '🧪', desc: 'Tono natural camouflage, cubre perfectamente la uña natural.', stock: 8,  stock_minimo: 3, disponible: true },
         { id: 3, nombre: 'Líquido Monómero 60 ml',           categoria: 'Acrílico',   precio: 110, emoji: '💧', desc: 'Monómero de baja fragancia para mezcla ideal con polvo acrílico.', stock: 2,  stock_minimo: 3, disponible: true },
@@ -33,7 +34,8 @@ const STORE = (() => {
     }
 
     // ── Renderizar catálogo con control de stock ────────────────────
-    function renderCatalog(catFilter = 'Todos') {
+    function renderCatalog(catFilter = currentCategoryFilter) {
+        currentCategoryFilter = catFilter;
         const grid = document.getElementById('products-grid');
         if (!grid) return;
 
@@ -243,6 +245,7 @@ const STORE = (() => {
         );
 
         if (confirmed) {
+            fetch(`/api/productos/${productId}/reposicion`, { method: 'POST' }).catch(() => {});
             btn.textContent = '✅ Solicitado';
             btn.style.background = '#2E7D32';
             btn.style.color = '#fff';
@@ -310,6 +313,7 @@ const STORE = (() => {
                 }
                 cart = {};
                 renderCart();
+                await loadProductsFromServer();
             } else {
                 showAlert(json.message || 'No se pudo registrar el pedido. Inténtalo de nuevo.', 'error');
                 btn.disabled = false;
@@ -422,8 +426,21 @@ const STORE = (() => {
     }
 
     // ── Init ───────────────────────────────────────────────────────
-    function init() {
+    async function loadProductsFromServer() {
+        try {
+            const res = await fetch('/api/productos', { cache: 'no-store' });
+            const json = await res.json();
+            if (json && json.success && Array.isArray(json.data) && json.data.length > 0) {
+                PRODUCTS = json.data;
+                renderCatalog(currentCategoryFilter);
+            }
+        } catch (_) {}
+    }
+
+    async function init() {
         renderCatalog();
+        await loadProductsFromServer();
+        window.addEventListener('pageshow', () => { loadProductsFromServer(); });
 
         // Filtros
         document.querySelectorAll('.filter-chip').forEach(chip => {

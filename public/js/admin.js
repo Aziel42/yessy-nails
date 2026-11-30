@@ -239,6 +239,7 @@ const ADMIN_APP = {
         }
         if (tabId === 'pedidos-chat') {
             this.loadPedidos();
+            this.loadStoreInventory();
             this.loadChatRooms();
         }
         if (tabId === 'faqs-config') {
@@ -1037,6 +1038,135 @@ const ADMIN_APP = {
 
     // ── 5. PESTAÑA: PEDIDOS ──────────────────────────────────────
     allPedidos: [],
+
+
+    // ── INVENTARIO DE PRODUCTOS DE TIENDA ────────────────────────
+    async loadStoreInventory() {
+        const tbody = document.getElementById('store-inventory-table-body');
+        if (!tbody) return;
+        try {
+            const res = await fetch('/api/productos', { cache: 'no-store' });
+            const json = await res.json();
+            this.allStoreProducts = (json && json.data) || [];
+
+            const lowCount = this.allStoreProducts.filter(p => Number(p.stock) <= Number(p.stock_minimo) || p.reposicion_solicitada).length;
+            const alertBadge = document.getElementById('store-inv-alert-badge');
+            if (alertBadge) {
+                if (lowCount > 0) {
+                    alertBadge.textContent = `⚠️ ${lowCount} producto(s) requieren reposición`;
+                    alertBadge.style.display = 'inline-block';
+                } else {
+                    alertBadge.style.display = 'none';
+                }
+            }
+            this.filterStoreInventory();
+        } catch (err) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:red;">Error al cargar inventario de tienda.</td></tr>';
+        }
+    },
+
+    filterStoreInventory() {
+        const filterEl = document.getElementById('filter-store-inv');
+        const mode = filterEl ? filterEl.value : 'todos';
+        let list = [...(this.allStoreProducts || [])];
+        if (mode === 'bajo') {
+            list = list.filter(p => Number(p.stock) <= Number(p.stock_minimo) || p.reposicion_solicitada);
+        } else if (mode === 'ok') {
+            list = list.filter(p => Number(p.stock) > Number(p.stock_minimo));
+        }
+        this.renderStoreInventoryTable(list);
+    },
+
+    renderStoreInventoryTable(products) {
+        const tbody = document.getElementById('store-inventory-table-body');
+        if (!tbody) return;
+        if (!products.length) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:1.5rem;">No hay productos con ese filtro.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = products.map(p => {
+            const stock = Number(p.stock ?? 0);
+            const min = Number(p.stock_minimo ?? 3);
+            let statusHtml = '<span style="background:#E8F5E9;color:#2E7D32;padding:0.2rem 0.55rem;border-radius:999px;font-size:0.76rem;font-weight:700;">✅ Disponible</span>';
+            if (stock <= 0) {
+                statusHtml = '<span style="background:#FFEBEE;color:#C62828;padding:0.2rem 0.55rem;border-radius:999px;font-size:0.76rem;font-weight:700;">❌ Agotado</span>';
+            } else if (stock <= min) {
+                statusHtml = '<span style="background:#FFF3E0;color:#E65100;padding:0.2rem 0.55rem;border-radius:999px;font-size:0.76rem;font-weight:700;">⚠️ Stock Bajo</span>';
+            }
+            if (p.reposicion_solicitada) {
+                statusHtml += '<div style="font-size:0.72rem;color:#C62828;font-weight:700;margin-top:0.2rem;">🔔 Clienta pidió reposición</div>';
+            }
+            return `
+                <tr>
+                    <td><strong>${this.escapeHTML(p.nombre)}</strong></td>
+                    <td><span style="font-size:0.8rem;background:#F3EDE8;padding:0.15rem 0.5rem;border-radius:6px;">${this.escapeHTML(p.categoria)}</span></td>
+                    <td>${Number(p.precio || 0).toFixed(2)}</td>
+                    <td>
+                        <input type="number" id="store-stock-${p.id}" value="${stock}" min="0" style="width:68px;padding:0.28rem 0.45rem;border:1px solid var(--color-border);border-radius:6px;font-weight:700;">
+                    </td>
+                    <td>
+                        <input type="number" id="store-min-${p.id}" value="${min}" min="0" style="width:60px;padding:0.28rem 0.45rem;border:1px solid var(--color-border);border-radius:6px;">
+                    </td>
+                    <td>${statusHtml}</td>
+                    <td>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="ADMIN_APP.saveStoreProductStock(${p.id})" style="padding:0.3rem 0.65rem;font-size:0.78rem;">💾 Guardar</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    },
+
+    async saveStoreProductStock(id) {
+        const stockEl = document.getElementById(`store-stock-${id}`);
+        const minEl = document.getElementById(`store-min-${id}`);
+        if (!stockEl) return;
+        try {
+            const res = await fetch(`/api/productos/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
+                body: JSON.stringify({
+                    stock: parseInt(stockEl.value, 10) || 0,
+                    stock_minimo: minEl ? (parseInt(minEl.value, 10) || 0) : 3
+                })
+            });
+            const json = await res.json();
+            if (json.success) {
+                this.showToast('Inventario de tienda actualizado');
+                await this.loadStoreInventory();
+            } else {
+                alert(json.message || 'No se pudo actualizar el stock.');
+            }
+        } catch (err) {
+            alert('Error de conexión al guardar stock.');
+        }
+    },
+
+    async handleAddStoreProduct(e) {
+        e.preventDefault();
+        const nombre = document.getElementById('new-store-prod-nombre').value.trim();
+        const categoria = document.getElementById('new-store-prod-cat').value;
+        const precio = parseFloat(document.getElementById('new-store-prod-precio').value) || 0;
+        const stock = parseInt(document.getElementById('new-store-prod-stock').value, 10) || 0;
+        const stock_minimo = parseInt(document.getElementById('new-store-prod-min').value, 10) || 3;
+        if (!nombre) return;
+        try {
+            const res = await fetch('/api/productos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
+                body: JSON.stringify({ nombre, categoria, precio, stock, stock_minimo })
+            });
+            const json = await res.json();
+            if (json.success) {
+                document.getElementById('new-store-prod-nombre').value = '';
+                this.showToast('Producto agregado a la tienda');
+                await this.loadStoreInventory();
+            } else {
+                alert(json.message || 'No se pudo agregar el producto.');
+            }
+        } catch (err) {
+            alert('Error al agregar producto.');
+        }
+    },
 
     async loadPedidos() {
         const tbody = document.getElementById('pedidos-table-body');

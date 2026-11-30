@@ -4,6 +4,7 @@
 // ================================================================
 
 import * as PedidoModel from '../models/pedido.model.js';
+import * as StoreProductModel from '../models/storeProduct.model.js';
 import * as ClienteModel from '../models/cliente.model.js';
 import * as EmailService from '../services/email.service.js';
 import { successResponse, errorResponse } from '../utils/response.js';
@@ -83,6 +84,7 @@ export async function create(req, res) {
             }
         }
 
+        await StoreProductModel.validateAndDeductStock(items);
         const pedido = await PedidoModel.createPedido(data);
 
         // Correos (no bloquean la respuesta si fallan)
@@ -98,6 +100,7 @@ export async function create(req, res) {
 
         return successResponse(res, respuesta, '¡Pedido recibido! Te contactaremos para coordinar la entrega. 🛍️', 201);
     } catch (error) {
+        if (error.statusCode === 409) return errorResponse(res, error.message, 409);
         return errorResponse(res, 'Error al registrar el pedido.', 500, error.message);
     }
 }
@@ -136,7 +139,17 @@ export async function getAll(req, res) {
 export async function update(req, res) {
     try {
         const { id } = req.params;
+        const existing = await PedidoModel.getPedidoById(Number(id));
         const updated = await PedidoModel.updatePedido(Number(id), req.body);
+        if (existing && updated && req.body && req.body.estado_pedido) {
+            const prevSt = String(existing.estado_pedido || '').toLowerCase();
+            const nextSt = String(updated.estado_pedido || '').toLowerCase();
+            if (prevSt !== 'cancelado' && nextSt === 'cancelado') {
+                await StoreProductModel.restoreStockFromItems(existing.items_json || []);
+            } else if (prevSt === 'cancelado' && nextSt !== 'cancelado') {
+                await StoreProductModel.validateAndDeductStock(existing.items_json || []).catch(() => {});
+            }
+        }
         if (!updated) {
             return errorResponse(res, 'Pedido no encontrado o sin cambios.', 404);
         }

@@ -47,6 +47,7 @@ export async function getAllMaterials({ onlyActive = true } = {}) {
         let query = supabaseAdmin
             .from(TABLE)
             .select('*')
+            .not('categoria', 'like', '__TIENDA__:%')
             .order('categoria', { ascending: true })
             .order('nombre', { ascending: true });
 
@@ -60,7 +61,7 @@ export async function getAllMaterials({ onlyActive = true } = {}) {
     } catch (err) {
         console.warn('⚠️  Usando inventario en memoria (materiales):', err.message);
         const list = onlyActive ? memoryMaterials.filter(m => m.activo !== false) : memoryMaterials;
-        return list.map(normalizeMaterial);
+        return list.filter(m => !String(m.categoria || '').startsWith('__TIENDA__:')).map(normalizeMaterial);
     }
 }
 
