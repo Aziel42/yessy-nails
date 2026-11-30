@@ -811,6 +811,10 @@ const ADMIN_APP = {
                                 💬 ${c.telefono_cliente}
                             </a>
                         </div>
+                        ${c.foto_referencia
+                            ? `<div style="margin-top:0.35rem;"><button type="button" onclick="ADMIN_APP.viewReferencePhoto(${c.id})" style="background:#FFF3E0;color:#E65100;border:1px solid #FFCC80;border-radius:6px;padding:2px 8px;font-size:0.75rem;font-weight:700;cursor:pointer;">Ver foto de referencia</button></div>`
+                            : `<div style="margin-top:0.3rem;font-size:0.75rem;color:#888;">Sin foto adjunta</div>`
+                        }
                     </td>
                     <td>
                         <span>${this.escapeHTML(c.servicio_nombre || 'Servicio')}</span>
@@ -889,7 +893,42 @@ const ADMIN_APP = {
             alert('Error al actualizar pago.');
         }
     },
-  async deleteAppointment(id) {
+      viewReferencePhoto(id) {
+        const c = (this.allAppointments || []).find(item => String(item.id) === String(id));
+        if (!c || !c.foto_referencia) {
+            alert('Esta cita no tiene foto de referencia adjunta.');
+            return;
+        }
+        let modal = document.getElementById('admin-ref-photo-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'admin-ref-photo-modal';
+            modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;z-index:9999;padding:1rem;';
+            modal.innerHTML = `
+                <div style="background:#fff;border-radius:16px;max-width:520px;width:100%;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,0.35);position:relative;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+                        <strong id="admin-ref-photo-title" style="font-size:1rem;">Foto de referencia</strong>
+                        <button type="button" id="admin-ref-photo-close" style="border:none;background:#f3f3f3;width:32px;height:32px;border-radius:50%;font-size:1.1rem;cursor:pointer;">X</button>
+                    </div>
+                    <div style="text-align:center;background:#FAF7F5;border-radius:12px;padding:0.5rem;">
+                        <img id="admin-ref-photo-img" src="" alt="Foto de referencia" style="max-width:100%;max-height:70vh;border-radius:8px;object-fit:contain;">
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.style.display = 'none';
+            });
+            document.getElementById('admin-ref-photo-close').addEventListener('click', () => {
+                modal.style.display = 'none';
+            });
+        }
+        document.getElementById('admin-ref-photo-title').textContent = `Foto de referencia - Cita #${c.id} (${c.nombre_cliente || 'Clienta'})`;
+        document.getElementById('admin-ref-photo-img').src = c.foto_referencia;
+        modal.style.display = 'flex';
+    },
+
+    async deleteAppointment(id) {
         if (!confirm(`¿Eliminar definitivamente la cita #${id}?`)) return;
         try {
             const res = await fetch(`/api/citas/${id}`, {

@@ -776,7 +776,8 @@ function initAppointmentForm() {
             total_estimado: totalEstimado,
             metodo_pago: metodoPago,
             anticipo_requerido: anticipoRequerido,
-            folio_transferencia: folioTransferencia
+            folio_transferencia: folioTransferencia,
+                foto_referencia: window.__YESSY_FOTO_REFERENCIA__ || null
         };
 
         btnSubmit.disabled = true;
@@ -1036,3 +1037,55 @@ function escapeHTML(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
+
+
+// Manejo y compresión ligera de foto de referencia opcional
+document.addEventListener('DOMContentLoaded', () => {
+    const fileInput = document.getElementById('foto_referencia_input');
+    const previewBox = document.getElementById('foto-ref-preview-box');
+    const previewImg = document.getElementById('foto-ref-preview-img');
+    const removeBtn = document.getElementById('btn-remove-foto-ref');
+    if (!fileInput) return;
+
+    fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) {
+            window.__YESSY_FOTO_REFERENCIA__ = null;
+            if (previewBox) previewBox.style.display = 'none';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const maxSide = 800;
+                let w = img.width;
+                let h = img.height;
+                if (w > maxSide || h > maxSide) {
+                    if (w > h) { h = Math.round((h * maxSide) / w); w = maxSide; }
+                    else { w = Math.round((w * maxSide) / h); h = maxSide; }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const compressed = canvas.toDataURL('image/jpeg', 0.75);
+                window.__YESSY_FOTO_REFERENCIA__ = compressed;
+                if (previewImg) previewImg.src = compressed;
+                if (previewBox) previewBox.style.display = 'flex';
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    if (removeBtn) {
+        removeBtn.addEventListener('click', () => {
+            window.__YESSY_FOTO_REFERENCIA__ = null;
+            fileInput.value = '';
+            if (previewImg) previewImg.src = '';
+            if (previewBox) previewBox.style.display = 'none';
+        });
+    }
+});

@@ -582,6 +582,18 @@
                                   rows="3" 
                                   placeholder="Ej. Forma almendra mediano, base rosa nude con destellos dorados. Si tienes foto de inspiración pega el enlace aquí o envíala a nuestro WhatsApp."></textarea>
                     </div>
+                    <div class="form-group">
+                        <label class="form-label" for="foto_referencia_input">Foto de referencia del diseño (opcional)</label>
+                        <input type="file" id="foto_referencia_input" accept="image/*" class="form-control" style="padding: 0.55rem;">
+                        <small style="display:block; color: var(--color-text-muted); margin-top: 0.3rem;">Opcional: sube una foto o captura de inspiración (se optimizará automáticamente).</small>
+                        <div id="foto-ref-preview-box" style="display: none; margin-top: 0.75rem; align-items: center; gap: 0.75rem; background: var(--color-bg-alt, #FAF7F5); padding: 0.6rem; border-radius: 10px; border: 1px solid var(--color-border);">
+                            <img id="foto-ref-preview-img" src="" alt="Vista previa" style="width: 68px; height: 68px; object-fit: cover; border-radius: 8px; border: 1px solid var(--color-border);">
+                            <div style="flex: 1; font-size: 0.85rem;">
+                                <div style="font-weight: 600; color: var(--color-text);">Imagen adjunta lista</div>
+                                <button type="button" id="btn-remove-foto-ref" style="margin-top: 0.3rem; background: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.78rem; font-weight: 600; cursor: pointer;">Quitar foto</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Alerta de Respuesta del Servidor -->

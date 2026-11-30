@@ -238,6 +238,8 @@ export async function create(req, res) {
         const codigoQr = await generateQrDataUrl(folioUnico);
         const pagoEstado = req.body.pago_estado === 'pagado' ? 'pagado' : 'pendiente';
 
+        const fotoReferencia = typeof req.body.foto_referencia === 'string' && req.body.foto_referencia.startsWith('data:image/') ? req.body.foto_referencia : null;
+
         const data = {
             ...req.body,
             nombre_cliente,
@@ -247,6 +249,7 @@ export async function create(req, res) {
             hora_cita,
             servicio_id,
             notas_diseno: notasConMateriales,
+            foto_referencia: fotoReferencia,
             materiales_ids: materialIds.length > 0 ? materialIds : null,
             materiales_seleccionados: materialesSeleccionados.length > 0 ? materialesSeleccionados : null,
             metodo_pago: metodoPago,

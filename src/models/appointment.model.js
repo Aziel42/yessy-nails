@@ -16,7 +16,7 @@ const ALLOWED_FIELDS = [
     'anticipo_requerido', 'metodo_pago', 'folio_transferencia',
     'estado_confirmacion_cliente', 'estado_cita', 'estado_pago',
     'materiales_ids', 'materiales_seleccionados',
-    'folio', 'codigo_qr', 'pago_estado', 'monto_total'
+    'folio', 'codigo_qr', 'pago_estado', 'monto_total', 'foto_referencia'
 ];
 
 // Respaldo en memoria para metadatos QR/folio si la migración SQL aún no se ha ejecutado
