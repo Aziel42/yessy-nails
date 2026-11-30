@@ -1116,28 +1116,48 @@ const ADMIN_APP = {
         }).join('');
     },
 
-    async saveStoreProductStock(id) {
+    async saveStoreProductStock(id, btnEl) {
         const stockEl = document.getElementById(`store-stock-${id}`);
         const minEl = document.getElementById(`store-min-${id}`);
         if (!stockEl) return;
+        const btn = btnEl || document.querySelector(`button[onclick*="saveStoreProductStock(${id})"]`);
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando...'; }
+
+        let json = null;
         try {
             const res = await fetch(`/api/productos/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
                 body: JSON.stringify({
-                    stock: parseInt(stockEl.value, 10) || 0,
-                    stock_minimo: minEl ? (parseInt(minEl.value, 10) || 0) : 3
+                    stock: Math.max(0, parseInt(stockEl.value, 10) || 0),
+                    stock_minimo: minEl ? Math.max(0, parseInt(minEl.value, 10) || 0) : 3
                 })
             });
-            const json = await res.json();
-            if (json.success) {
-                this.showToast('Inventario de tienda actualizado');
-                await this.loadStoreInventory();
-            } else {
-                alert(json.message || 'No se pudo actualizar el stock.');
-            }
+            json = await res.json();
         } catch (err) {
-            alert('Error de conexión al guardar stock.');
+            if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+            alert('No se pudo conectar con el servidor para guardar el stock.');
+            return;
+        }
+
+        if (json && json.success) {
+            if (typeof this.toast === 'function') this.toast('Stock actualizado correctamente');
+            await this.loadStoreInventory();
+            const freshBtn = document.querySelector(`button[onclick*="saveStoreProductStock(${id})"]`);
+            if (freshBtn) {
+                freshBtn.textContent = '✅ Guardado';
+                freshBtn.style.background = '#2E7D32';
+                freshBtn.style.color = '#fff';
+                setTimeout(() => {
+                    freshBtn.innerHTML = '💾 Guardar';
+                    freshBtn.style.background = '';
+                    freshBtn.style.color = '';
+                }, 1500);
+            }
+        } else {
+            if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+            alert((json && json.message) || 'No se pudo actualizar el stock.');
         }
     },
 
@@ -1158,7 +1178,7 @@ const ADMIN_APP = {
             const json = await res.json();
             if (json.success) {
                 document.getElementById('new-store-prod-nombre').value = '';
-                this.showToast('Producto agregado a la tienda');
+                if (typeof this.toast === 'function') this.toast('Producto agregado a la tienda');
                 await this.loadStoreInventory();
             } else {
                 alert(json.message || 'No se pudo agregar el producto.');

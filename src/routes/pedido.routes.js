@@ -11,6 +11,7 @@ const router = Router();
 
 // ── Ruta pública (clientas hacen pedidos) ───────────────────────
 router.post('/', PedidoController.create);
+router.get('/mios', PedidoController.getMine);
 
 // ── Rutas protegidas (admin) ────────────────────────────────────
 router.get('/',       authMiddleware, PedidoController.getAll);

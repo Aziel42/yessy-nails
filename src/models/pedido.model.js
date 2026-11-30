@@ -180,3 +180,35 @@ export async function deletePedido(id) {
 }
 
 export default { createPedido, getPedidoById, getPedidoByFolio, getAllPedidos, updatePedido, deletePedido };
+
+/**
+ * Obtiene los pedidos de una clienta por cliente_id, correo, nombre o IDs locales.
+ */
+export async function getClientPedidos({ email = '', clienteId = '', nombre = '', ids = [] } = {}) {
+    const { data, error } = await supabaseAdmin
+        .from(TABLE)
+        .select('*')
+        .order('id', { ascending: false });
+
+    if (error) throw new Error(error.message);
+
+    const normEmail = String(email || '').trim().toLowerCase();
+    const normId = String(clienteId || '').trim();
+    const normName = String(nombre || '').trim().toLowerCase();
+    const idSet = new Set((Array.isArray(ids) ? ids : []).map(x => String(x).trim()).filter(Boolean));
+
+    if (!normEmail && !normId && !normName && idSet.size === 0) return [];
+
+    return (data || [])
+        .map(row => saveQrMeta(row))
+        .filter(p => {
+            if (idSet.has(String(p.id))) return true;
+            if (normId && p.cliente_id && String(p.cliente_id).trim() === normId) return true;
+            if (normEmail && p.correo_cliente && String(p.correo_cliente).trim().toLowerCase() === normEmail) return true;
+            if (normName && normName.length >= 4 && p.nombre_cliente) {
+                const pName = String(p.nombre_cliente).trim().toLowerCase();
+                if (pName === normName || pName.includes(normName) || normName.includes(pName)) return true;
+            }
+            return false;
+        });
+}

@@ -275,7 +275,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.id = 'btn-nav-mis-citas';
-        btn.textContent = '📅 Mis Citas';
+        btn.textContent = '📅 Citas y Pedidos';
         btn.style.cssText = 'background:#FFF8F0; color:var(--color-accent-dark, #8C5A3C); border:1px solid var(--color-border, #E6DCD3); border-radius:999px; padding:0.35rem 0.85rem; font-size:0.82rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.35rem;';
         btn.addEventListener('click', () => YESSY_AUTH.openMyAppointmentsModal());
 
@@ -306,14 +306,15 @@
                 <div style="background:#fff; border-radius:18px; max-width:640px; width:100%; max-height:86vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.3); overflow:hidden;">
                     <div style="padding:1.1rem 1.4rem; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; background:#FAF7F5;">
                         <div>
-                            <strong style="font-size:1.08rem; color:#2C221E;">📅 Mis Citas y Tickets</strong>
+                            <strong style="font-size:1.08rem; color:#2C221E;">📅 Mis Citas y Pedidos</strong>
                             <div style="font-size:0.8rem; color:#7A6A63;">Consulta tus próximas citas o descarga tus tickets anteriores</div>
                         </div>
                         <button type="button" id="close-mis-citas-modal" style="border:none; background:#EAE2DC; width:32px; height:32px; border-radius:50%; font-weight:700; cursor:pointer;">X</button>
                     </div>
                     <div style="padding:0.75rem 1.4rem 0; display:flex; gap:0.5rem;">
                         <button type="button" id="mc-tab-activas" style="border:none; background:#8C5A3C; color:#fff; padding:0.4rem 0.9rem; border-radius:999px; font-size:0.82rem; font-weight:700; cursor:pointer;">Próximas / Activas</button>
-                        <button type="button" id="mc-tab-archivadas" style="border:none; background:#F3EDE8; color:#5A4A42; padding:0.4rem 0.9rem; border-radius:999px; font-size:0.82rem; font-weight:600; cursor:pointer;">Historial / Archivadas</button>
+                        <button type="button" id="mc-tab-archivadas" style="border:none; background:#F3EDE8; color:#5A4A42; padding:0.4rem 0.9rem; border-radius:999px; font-size:0.82rem; font-weight:600; cursor:pointer;">Historial Citas</button>
+                        <button type="button" id="mc-tab-pedidos" style="border:none; background:#F3EDE8; color:#5A4A42; padding:0.4rem 0.9rem; border-radius:999px; font-size:0.82rem; font-weight:600; cursor:pointer;">🛍️ Mis Pedidos</button>
                     </div>
                     <div id="mc-list-body" style="padding:1rem 1.4rem 1.4rem; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:0.75rem;">
                         <div style="text-align:center; padding:2rem; color:#7A6A63;">Cargando tus citas...</div>
@@ -330,9 +331,45 @@
         bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#7A6A63;">Cargando tus citas...</div>';
 
         let allUserCitas = [];
+        let allUserPedidos = [];
         let activeTab = 'activas';
 
+        const renderPedidosList = () => {
+            if (!allUserPedidos.length) {
+                bodyEl.innerHTML = `<div style="text-align:center; padding:2rem; color:#7A6A63; background:#FAF7F5; border-radius:12px;">Aún no tienes pedidos registrados.<br><a href="pedidos.html" style="display:inline-block; margin-top:0.75rem; color:#8C5A3C; font-weight:700;">Ir a la tienda →</a></div>`;
+                return;
+            }
+            bodyEl.innerHTML = allUserPedidos.map(p => {
+                const folio = p.folio || ('#' + p.id);
+                const items = Array.isArray(p.items_json) ? p.items_json : [];
+                const itemsDesc = items.map(it => `${it.cantidad}x ${it.nombre}`).join(', ') || 'Productos de tienda';
+                const total = Number(p.monto_total ?? p.total ?? 0).toFixed(2);
+                const qrSrc = p.codigo_qr || ('https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(folio));
+                const msg = `Hola Yessy, te escribo por mi pedido ${folio} (${itemsDesc}) para acordar fecha y hora de entrega.`;
+                return `
+                    <div style="border:1px solid #E6DCD3; border-radius:12px; padding:0.9rem 1rem; background:#fff; display:flex; flex-direction:column; gap:0.55rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; flex-wrap:wrap;">
+                            <div>
+                                <div style="font-size:0.76rem; font-weight:700; color:#8C5A3C;">PEDIDO ${folio} • ${(p.estado_pedido || 'pendiente').toUpperCase()}</div>
+                                <div style="font-weight:700; font-size:0.95rem; color:#2C221E; margin:0.15rem 0;">${itemsDesc}</div>
+                                <div style="font-size:0.82rem; color:#6E5D56;">Entrega: ${p.tipo_entrega === 'estudio' ? 'Estudio' : 'Domicilio'} • Total: <strong>${total} MXN</strong></div>
+                            </div>
+                            <button type="button" onclick="this.parentElement.nextElementSibling.style.display = this.parentElement.nextElementSibling.style.display === 'none' ? 'block' : 'none'" style="background:#FFF3E0; color:#E65100; border:1px solid #FFCC80; border-radius:8px; padding:0.38rem 0.7rem; font-size:0.78rem; font-weight:700; cursor:pointer;">🎫 Ticket QR</button>
+                        </div>
+                        <div style="display:none; padding:0.75rem; background:#FAF7F5; border-radius:10px; text-align:center; border-top:1px dashed #E6DCD3;">
+                            <img src="${qrSrc}" alt="QR ${folio}" style="width:130px; height:130px; border-radius:8px; border:1px solid #ddd; background:#fff; padding:4px;">
+                        </div>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; padding-top:0.35rem; border-top:1px solid #F3EDE8;">
+                            <button type="button" onclick="try{localStorage.setItem('yessy_chat_prefill', ${JSON.stringify(msg)});}catch(e){} window.location.href='chat.html';" style="flex:1; border:none; background:#8C5A3C; color:#fff; border-radius:8px; padding:0.42rem 0.7rem; font-size:0.78rem; font-weight:700; cursor:pointer;">💬 Acordar en Chat</button>
+                            <a href="https://wa.me/5215613773495?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" style="flex:1; text-align:center; background:#25D366; color:#fff; border-radius:8px; padding:0.42rem 0.7rem; font-size:0.78rem; font-weight:700; text-decoration:none;">📱 WhatsApp</a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
         const renderList = () => {
+            if (activeTab === 'pedidos') { renderPedidosList(); return; }
             const list = allUserCitas.filter(c => {
                 const st = (c.estado_cita || 'pendiente').toLowerCase();
                 return activeTab === 'archivadas' ? (st === 'archivada' || st === 'cancelada') : (st !== 'archivada' && st !== 'cancelada');
@@ -366,18 +403,15 @@
 
         const btnAct = document.getElementById('mc-tab-activas');
         const btnArc = document.getElementById('mc-tab-archivadas');
-        btnAct.onclick = () => {
-            activeTab = 'activas';
-            btnAct.style.background = '#8C5A3C'; btnAct.style.color = '#fff';
-            btnArc.style.background = '#F3EDE8'; btnArc.style.color = '#5A4A42';
-            renderList();
+        const btnPed = document.getElementById('mc-tab-pedidos');
+        const syncTabs = () => {
+            [btnAct, btnArc, btnPed].forEach(b => { if (b) { b.style.background = '#F3EDE8'; b.style.color = '#5A4A42'; } });
+            const cur = activeTab === 'pedidos' ? btnPed : (activeTab === 'archivadas' ? btnArc : btnAct);
+            if (cur) { cur.style.background = '#8C5A3C'; cur.style.color = '#fff'; }
         };
-        btnArc.onclick = () => {
-            activeTab = 'archivadas';
-            btnArc.style.background = '#8C5A3C'; btnArc.style.color = '#fff';
-            btnAct.style.background = '#F3EDE8'; btnAct.style.color = '#5A4A42';
-            renderList();
-        };
+        btnAct.onclick = () => { activeTab = 'activas'; syncTabs(); renderList(); };
+        btnArc.onclick = () => { activeTab = 'archivadas'; syncTabs(); renderList(); };
+        if (btnPed) btnPed.onclick = () => { activeTab = 'pedidos'; syncTabs(); renderList(); };
 
         try {
             const params = new URLSearchParams();
@@ -389,9 +423,19 @@
                 const localIds = JSON.parse(localStorage.getItem('yessy_my_appointment_ids') || '[]');
                 if (Array.isArray(localIds) && localIds.length) params.set('ids', localIds.join(','));
             } catch (_) {}
-            const res = await fetch('/api/citas/mias?' + params.toString(), { cache: 'no-store' });
+            const pedParams = new URLSearchParams(params.toString());
+            try {
+                const pedIds = JSON.parse(localStorage.getItem('yessy_my_pedido_ids') || '[]');
+                if (Array.isArray(pedIds) && pedIds.length) pedParams.set('ids', pedIds.join(','));
+            } catch (_) {}
+            const [res, pedRes] = await Promise.all([
+                fetch('/api/citas/mias?' + params.toString(), { cache: 'no-store' }),
+                fetch('/api/pedidos/mios?' + pedParams.toString(), { cache: 'no-store' }).catch(() => null)
+            ]);
             const json = await res.json();
+            const pedJson = pedRes ? await pedRes.json().catch(() => ({})) : {};
             allUserCitas = (json && json.data) || [];
+            allUserPedidos = (pedJson && pedJson.data) || [];
             renderList();
         } catch (err) {
             bodyEl.innerHTML = '<div style="text-align:center; padding:1.5rem; color:#C62828;">No se pudieron cargar tus citas en este momento.</div>';

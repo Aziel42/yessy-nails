@@ -16,6 +16,16 @@ const YESSY_CHAT = {
 
     init() {
         this.initStorage();
+        try {
+            const prefill = localStorage.getItem('yessy_chat_prefill');
+            if (prefill) {
+                localStorage.removeItem('yessy_chat_prefill');
+                setTimeout(() => {
+                    const inp = document.getElementById('chat-message-input') || document.querySelector('textarea, input[type="text"]');
+                    if (inp && !inp.value) { inp.value = prefill; inp.focus(); }
+                }, 250);
+            }
+        } catch (_) {}
         this.fetchConfig();
         this.initDOM();
         this.startPolling();

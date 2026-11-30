@@ -175,4 +175,24 @@ export async function remove(req, res) {
     }
 }
 
-export default { create, getAll, update, remove };
+export async function getMine(req, res) {
+    try {
+        const email = sanitizeStr(req.query.email || '');
+        const clienteId = sanitizeStr(req.query.cliente_id || '');
+        const nombre = sanitizeStr(req.query.nombre || '');
+        const ids = String(req.query.ids || '')
+            .split(',')
+            .map(s => sanitizeStr(s))
+            .filter(Boolean);
+
+        if (!email && !clienteId && !nombre && ids.length === 0) {
+            return errorResponse(res, 'Se requiere correo, nombre o identificador de cuenta.', 400);
+        }
+        const pedidos = await PedidoModel.getClientPedidos({ email, clienteId, nombre, ids });
+        return successResponse(res, pedidos, `${pedidos.length} pedido(s) encontrado(s).`);
+    } catch (error) {
+        return errorResponse(res, 'Error al consultar tus pedidos.', 500, error.message);
+    }
+}
+
+export default { create, getAll, getMine, update, remove };

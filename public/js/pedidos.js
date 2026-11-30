@@ -8,6 +8,7 @@
 const STORE = (() => {
     // ── Catálogo de productos con stock ───────────────────────────
     let currentCategoryFilter = 'Todos';
+    let salonWhatsapp = '5215613773495';
     let PRODUCTS = [
         { id: 1, nombre: 'Polvo Acrílico Clear 30g',         categoria: 'Acrílico',   precio: 85,  emoji: '🧪', desc: 'Polvo acrílico transparente de alta cobertura. Ideal para encapsulados y extensiones.', stock: 15, stock_minimo: 3, disponible: true },
         { id: 2, nombre: 'Polvo Acrílico Natural 30g',       categoria: 'Acrílico',   precio: 85,  emoji: '🧪', desc: 'Tono natural camouflage, cubre perfectamente la uña natural.', stock: 8,  stock_minimo: 3, disponible: true },
@@ -283,7 +284,9 @@ const STORE = (() => {
             cantidad: qty
         }));
 
+        const authSess = (window.YESSY_AUTH && typeof window.YESSY_AUTH.getSession === 'function') ? window.YESSY_AUTH.getSession() : null;
         const payload = {
+            cliente_id: (authSess && authSess.user && authSess.user.id) ? authSess.user.id : null,
             nombre_cliente: nombre,
             telefono_cliente: telefono,
             correo_cliente: correo || null,
@@ -306,6 +309,7 @@ const STORE = (() => {
 
             if (json.success && json.data) {
                 const pedido = json.data;
+                try { const prevP = JSON.parse(localStorage.getItem('yessy_my_pedido_ids') || '[]'); if (pedido.id && !prevP.includes(pedido.id)) { prevP.push(pedido.id); localStorage.setItem('yessy_my_pedido_ids', JSON.stringify(prevP)); } } catch (_) {}
                 if (payload.metodo_pago === 'mercadopago') {
                     await handleMercadoPagoOrderFlow(pedido);
                 } else {
@@ -314,6 +318,7 @@ const STORE = (() => {
                 cart = {};
                 renderCart();
                 await loadProductsFromServer();
+        try { const cfgRes = await fetch('/api/config'); const cfgJson = await cfgRes.json(); if (cfgJson && cfgJson.data && cfgJson.data.telefono_whatsapp) salonWhatsapp = cfgJson.data.telefono_whatsapp; } catch (_) {}
             } else {
                 showAlert(json.message || 'No se pudo registrar el pedido. Inténtalo de nuevo.', 'error');
                 btn.disabled = false;
@@ -418,7 +423,36 @@ const STORE = (() => {
         document.getElementById('order-conf-folio').textContent = folioDisplay;
         document.getElementById('order-conf-nombre').textContent = pedido.nombre_cliente;
         document.getElementById('order-conf-entrega').textContent = pedido.tipo_entrega === 'estudio' ? 'Estudio' : 'Domicilio';
-        document.getElementById('order-conf-total').textContent = `$${Number(pedido.total).toFixed(2)} MXN`;
+        document.getElementById('order-conf-total').textContent = `${Number(pedido.total).toFixed(2)} MXN`;
+
+        let coordBox = document.getElementById('order-coord-actions');
+        if (!coordBox) {
+            coordBox = document.createElement('div');
+            coordBox.id = 'order-coord-actions';
+            coordBox.style.cssText = 'margin-top:1.25rem; padding:1.1rem; background:#FAF7F5; border:1px solid #E6DCD3; border-radius:14px; text-align:center;';
+            view.appendChild(coordBox);
+        }
+        const itemsTxt = (Array.isArray(pedido.items_json) ? pedido.items_json : [])
+            .map(it => `${it.cantidad}x ${it.nombre}`).join(', ');
+        const msgText = `Hola Yessy, acabo de realizar el pedido ${folioDisplay} (${itemsTxt || 'Productos de tienda'}) por ${Number(pedido.total).toFixed(2)} MXN. Me gustaría ponerme de acuerdo para la fecha y hora de entrega.`;
+        const cleanWa = String(salonWhatsapp || '5215613773495').replace(/[^0-9]/g, '');
+        const waUrl = `https://wa.me/${cleanWa}?text=${encodeURIComponent(msgText)}`;
+
+        coordBox.innerHTML = `
+            <div style="font-weight:700; font-size:0.95rem; color:#2C221E; margin-bottom:0.35rem;">🤝 Coordina tu fecha y hora de entrega</div>
+            <p style="font-size:0.83rem; color:#6E5D56; margin:0 0 0.85rem;">Acuerda directamente con Yessy el horario de entrega o recolección de tu pedido.</p>
+            <div style="display:flex; gap:0.65rem; justify-content:center; flex-wrap:wrap;">
+                <button type="button" id="btn-order-go-chat" class="btn btn-primary" style="flex:1; min-width:210px; justify-content:center; padding:0.7rem 1rem; font-weight:700;">💬 Ponerse de acuerdo en Chat en Vivo</button>
+                <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary" style="flex:1; min-width:210px; justify-content:center; padding:0.7rem 1rem; font-weight:700; background:#25D366; color:#fff; border:none; text-decoration:none;">📱 Coordinar por WhatsApp</a>
+            </div>
+        `;
+        const chatBtn = document.getElementById('btn-order-go-chat');
+        if (chatBtn) {
+            chatBtn.onclick = () => {
+                try { localStorage.setItem('yessy_chat_prefill', msgText); } catch (_) {}
+                window.location.href = 'chat.html';
+            };
+        }
     }
 
     function closeSuccess() {
