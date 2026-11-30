@@ -88,9 +88,13 @@ const STORE = (() => {
                             ${stockBadge}
                         </div>
                         <div class="product-footer">
+                        <div style="display:flex; align-items:baseline; justify-content:space-between;">
                             <span class="product-price">${money(p.precio)}</span>
+                        </div>
+                        <div class="product-controls-row">
                             ${btnHtml}
                         </div>
+                    </div>
                     </div>
                 </div>
             `;

@@ -80,6 +80,7 @@ function flatten(row) {
  * @param {object} filters - Filtros opcionales: estado_cita, fecha_cita
  */
 export async function getAllAppointments(filters = {}) {
+    await autoArchivePastAppointments();
     let query = supabaseAdmin
         .from(TABLE)
         .select(SELECT_WITH_SERVICE)
@@ -390,3 +391,48 @@ export default {
     getTodayAppointments, autoCancelExpired,
     archiveOldAppointments, deleteExpiredAppointments
 };
+
+export async function autoArchivePastAppointments() {
+    try {
+        const nowMx = new Date(Date.now() - 6 * 3600 * 1000);
+        const todayStr = nowMx.toISOString().slice(0, 10);
+        const cutoffDelete = new Date(nowMx.getTime() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
+        await supabaseAdmin
+            .from(TABLE)
+            .update({ estado_cita: 'archivada' })
+            .lt('fecha_cita', todayStr)
+            .in('estado_cita', ['pendiente', 'confirmada', 'completada']);
+
+        await supabaseAdmin
+            .from(TABLE)
+            .delete()
+            .eq('estado_cita', 'archivada')
+            .lt('fecha_cita', cutoffDelete);
+    } catch (_) {
+        // Ignorar si no aplica en entorno de prueba
+    }
+}
+
+export async function getClientAppointments({ email = '', clienteId = '' } = {}) {
+    await autoArchivePastAppointments();
+    let query = supabaseAdmin
+        .from(TABLE)
+        .select(SELECT_WITH_SERVICE)
+        .order('fecha_cita', { ascending: false })
+        .order('hora_cita', { ascending: false });
+
+    if (clienteId && email) {
+        query = query.or(`cliente_id.eq.${clienteId},correo_cliente.ilike.${email}`);
+    } else if (clienteId) {
+        query = query.eq('cliente_id', clienteId);
+    } else if (email) {
+        query = query.ilike('correo_cliente', email);
+    } else {
+        return [];
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return (data || []).map(flatten);
+}

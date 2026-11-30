@@ -22,14 +22,46 @@ const YESSY_CHAT = {
     },
 
     // 1. Inicializar o recuperar sala y nombre desde localStorage
+    getAuthenticatedClient() {
+        try {
+            if (window.YESSY_AUTH && typeof window.YESSY_AUTH.getSession === 'function') {
+                const s = window.YESSY_AUTH.getSession();
+                if (s && s.user) return s.user;
+            }
+            const raw = localStorage.getItem('yessy_client_session');
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            return parsed && parsed.user ? parsed.user : null;
+        } catch {
+            return null;
+        }
+    },
+
     initStorage() {
+        const authUser = this.getAuthenticatedClient();
         let storedSalaId = localStorage.getItem('yessy_chat_sala_id');
+
+        if (authUser) {
+            const meta = authUser.user_metadata || {};
+            const accountName = (meta.full_name || meta.name || (authUser.email ? authUser.email.split('@')[0] : '')).trim();
+            if (authUser.id) {
+                storedSalaId = 'sala_user_' + authUser.id;
+                localStorage.setItem('yessy_chat_sala_id', storedSalaId);
+            }
+            if (accountName) {
+                this.clienteNombre = accountName;
+                localStorage.setItem('yessy_chat_cliente_nombre', accountName);
+            }
+        }
+
         if (!storedSalaId) {
             storedSalaId = 'sala_cliente_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
             localStorage.setItem('yessy_chat_sala_id', storedSalaId);
         }
         this.salaId = storedSalaId;
-        this.clienteNombre = localStorage.getItem('yessy_chat_cliente_nombre') || '';
+        if (!this.clienteNombre) {
+            this.clienteNombre = localStorage.getItem('yessy_chat_cliente_nombre') || '';
+        }
     },
 
     // 2. Obtener teléfono de WhatsApp desde /api/config

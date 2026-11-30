@@ -600,7 +600,7 @@ const ADMIN_APP = {
             this.allAppointments = json.data || [];
 
             this.updateAppointmentStats();
-            this.renderAppointmentsTable(this.allAppointments);
+            this.filterAppointments();
 
             // Cargar estado del toggle de auto-cancelación
             this.loadAutoCancelToggle();
@@ -729,6 +729,13 @@ const ADMIN_APP = {
         document.getElementById('stat-revenue-citas').textContent = `$${totalRevenue.toFixed(2)}`;
     },
 
+    setCitasTab(tab) {
+        const select = document.getElementById('filter-citas-status');
+        if (!select) return;
+        select.value = tab === 'archivadas' ? 'archivada' : 'todas';
+        this.filterAppointments();
+    },
+
     toggleArchivedView() {
         const select = document.getElementById('filter-citas-status');
         if (!select) return;
@@ -739,24 +746,32 @@ const ADMIN_APP = {
     filterAppointments() {
         const statusFilter = document.getElementById('filter-citas-status').value;
         const searchInput = document.getElementById('filter-citas-search').value.toLowerCase().trim();
-        const toggleBtn = document.getElementById('btn-toggle-archived');
+        const tabActivas = document.getElementById('tab-citas-activas');
+        const tabArchivadas = document.getElementById('tab-citas-archivadas');
+        const isArch = statusFilter === 'archivada';
 
-        if (toggleBtn) {
-            toggleBtn.textContent = statusFilter === 'archivada'
-                ? '📋 Ver Citas Actuales'
-                : '📦 Ver Archivadas';
+        if (tabActivas && tabArchivadas) {
+            tabActivas.style.background = !isArch ? '#fff' : 'transparent';
+            tabActivas.style.color = !isArch ? 'var(--color-text)' : 'var(--color-text-muted)';
+            tabActivas.style.fontWeight = !isArch ? '700' : '600';
+            tabActivas.style.boxShadow = !isArch ? '0 1px 3px rgba(0,0,0,0.08)' : 'none';
+
+            tabArchivadas.style.background = isArch ? '#fff' : 'transparent';
+            tabArchivadas.style.color = isArch ? 'var(--color-text)' : 'var(--color-text-muted)';
+            tabArchivadas.style.fontWeight = isArch ? '700' : '600';
+            tabArchivadas.style.boxShadow = isArch ? '0 1px 3px rgba(0,0,0,0.08)' : 'none';
         }
 
-        let filtered = this.allAppointments;
+        let filtered = [...(this.allAppointments || [])];
 
         if (statusFilter === 'todas') {
-            filtered = filtered.filter(c => c.estado_cita !== 'archivada');
+            filtered = filtered.filter(c => (c.estado_cita || 'pendiente').toLowerCase() !== 'archivada');
         } else {
-            filtered = filtered.filter(c => c.estado_cita === statusFilter);
+            filtered = filtered.filter(c => (c.estado_cita || 'pendiente').toLowerCase() === statusFilter);
         }
 
         if (searchInput) {
-            filtered = filtered.filter(c => 
+            filtered = filtered.filter(c =>
                 (c.nombre_cliente && c.nombre_cliente.toLowerCase().includes(searchInput)) ||
                 (c.telefono_cliente && c.telefono_cliente.includes(searchInput)) ||
                 (c.servicio_nombre && c.servicio_nombre.toLowerCase().includes(searchInput))

@@ -109,7 +109,9 @@
         }
         .product-name { font-size: 0.98rem; font-weight: 600; margin: 0.2rem 0; color: var(--color-text); }
         .product-desc { font-size: 0.82rem; color: var(--color-text-muted); margin: 0.2rem 0 0.75rem; }
-        .product-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+        .product-footer { display: flex; flex-direction: column; align-items: stretch; gap: 0.6rem; margin-top: auto; padding-top: 0.65rem; border-top: 1px solid var(--color-border); }
+        .product-controls-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
+        .product-controls-row .btn-add-cart { flex: 1; text-align: center; justify-content: center; padding: 0.48rem 0.75rem; }
         .product-price { font-family: var(--font-heading); font-size: 1.1rem; font-weight: 700; color: var(--color-accent-dark); }
         .btn-add-cart {
             padding: 0.4rem 0.9rem; border-radius: 20px;

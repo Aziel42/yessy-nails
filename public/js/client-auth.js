@@ -265,7 +265,136 @@
     window.YESSY_AUTH = YESSY_AUTH;
 
     // Auto-inicializar en DOMContentLoaded
-    document.addEventListener('DOMContentLoaded', () => {
-        YESSY_AUTH.init();
-    });
+    
+    // Ventana flotante de Mis Citas y Tickets para la clienta
+    function mountMyAppointmentsUI() {
+        const session = getSession();
+        if (!session || !session.user) return;
+        if (document.getElementById('btn-nav-mis-citas')) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'btn-nav-mis-citas';
+        btn.textContent = '📅 Mis Citas';
+        btn.style.cssText = 'background:#FFF8F0; color:var(--color-accent-dark, #8C5A3C); border:1px solid var(--color-border, #E6DCD3); border-radius:999px; padding:0.35rem 0.85rem; font-size:0.82rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.35rem;';
+        btn.addEventListener('click', () => YESSY_AUTH.openMyAppointmentsModal());
+
+        const header = document.querySelector('header');
+        if (header) {
+            const logoutBtn = Array.from(header.querySelectorAll('button, a')).find(el => /salir|cerrar/i.test(el.textContent || ''));
+            if (logoutBtn && logoutBtn.parentElement) {
+                logoutBtn.parentElement.insertBefore(btn, logoutBtn);
+                return;
+            }
+            const nav = header.querySelector('nav') || header;
+            nav.appendChild(btn);
+        }
+    }
+
+    YESSY_AUTH.openMyAppointmentsModal = async function () {
+        const session = getSession();
+        if (!session || !session.user) {
+            window.location.href = 'login.html';
+            return;
+        }
+        let modal = document.getElementById('yessy-mis-citas-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'yessy-mis-citas-modal';
+            modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:1rem;';
+            modal.innerHTML = `
+                <div style="background:#fff; border-radius:18px; max-width:640px; width:100%; max-height:86vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.3); overflow:hidden;">
+                    <div style="padding:1.1rem 1.4rem; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; background:#FAF7F5;">
+                        <div>
+                            <strong style="font-size:1.08rem; color:#2C221E;">📅 Mis Citas y Tickets</strong>
+                            <div style="font-size:0.8rem; color:#7A6A63;">Consulta tus próximas citas o descarga tus tickets anteriores</div>
+                        </div>
+                        <button type="button" id="close-mis-citas-modal" style="border:none; background:#EAE2DC; width:32px; height:32px; border-radius:50%; font-weight:700; cursor:pointer;">X</button>
+                    </div>
+                    <div style="padding:0.75rem 1.4rem 0; display:flex; gap:0.5rem;">
+                        <button type="button" id="mc-tab-activas" style="border:none; background:#8C5A3C; color:#fff; padding:0.4rem 0.9rem; border-radius:999px; font-size:0.82rem; font-weight:700; cursor:pointer;">Próximas / Activas</button>
+                        <button type="button" id="mc-tab-archivadas" style="border:none; background:#F3EDE8; color:#5A4A42; padding:0.4rem 0.9rem; border-radius:999px; font-size:0.82rem; font-weight:600; cursor:pointer;">Historial / Archivadas</button>
+                    </div>
+                    <div id="mc-list-body" style="padding:1rem 1.4rem 1.4rem; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:0.75rem;">
+                        <div style="text-align:center; padding:2rem; color:#7A6A63;">Cargando tus citas...</div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+            document.getElementById('close-mis-citas-modal').addEventListener('click', () => { modal.style.display = 'none'; });
+        }
+
+        modal.style.display = 'flex';
+        const bodyEl = document.getElementById('mc-list-body');
+        bodyEl.innerHTML = '<div style="text-align:center; padding:2rem; color:#7A6A63;">Cargando tus citas...</div>';
+
+        let allUserCitas = [];
+        let activeTab = 'activas';
+
+        const renderList = () => {
+            const list = allUserCitas.filter(c => {
+                const st = (c.estado_cita || 'pendiente').toLowerCase();
+                return activeTab === 'archivadas' ? (st === 'archivada' || st === 'cancelada') : (st !== 'archivada' && st !== 'cancelada');
+            });
+            if (!list.length) {
+                bodyEl.innerHTML = `<div style="text-align:center; padding:2rem; color:#7A6A63; background:#FAF7F5; border-radius:12px;">No tienes citas en esta sección.<br><a href="agendar.html" style="display:inline-block; margin-top:0.75rem; color:#8C5A3C; font-weight:700;">Agendar nueva cita →</a></div>`;
+                return;
+            }
+            bodyEl.innerHTML = list.map(c => {
+                const folio = c.folio || ('YN-' + c.id);
+                const srv = c.servicio_nombre || 'Servicio de Uñas';
+                const total = Number(c.monto_total ?? c.total_estimado ?? 0).toFixed(2);
+                const qrSrc = c.codigo_qr || ('https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(folio));
+                return `
+                    <div style="border:1px solid #E6DCD3; border-radius:12px; padding:0.9rem 1rem; background:#fff; display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                        <div>
+                            <div style="font-size:0.76rem; font-weight:700; color:#8C5A3C;">FOLIO ${folio} • ${(c.estado_cita || 'pendiente').toUpperCase()}</div>
+                            <div style="font-weight:700; font-size:0.98rem; color:#2C221E; margin:0.15rem 0;">${srv}</div>
+                            <div style="font-size:0.83rem; color:#6E5D56;">Fecha: ${c.fecha_cita || ''} • Hora: ${(c.hora_cita || '').slice(0,5)} • Total: <strong>${total} MXN</strong></div>
+                        </div>
+                        <button type="button" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'" style="background:#FFF3E0; color:#E65100; border:1px solid #FFCC80; border-radius:8px; padding:0.4rem 0.75rem; font-size:0.8rem; font-weight:700; cursor:pointer;">🎫 Ver Ticket / QR</button>
+                        <div style="display:none; width:100%; margin-top:0.5rem; padding-top:0.65rem; border-top:1px dashed #E6DCD3; text-align:center; background:#FAF7F5; border-radius:10px; padding:0.75rem;">
+                            <div style="font-weight:700; font-size:0.85rem; margin-bottom:0.35rem;">Ticket Digital Yessy Nails • ${folio}</div>
+                            <img src="${qrSrc}" alt="QR ${folio}" style="width:135px; height:135px; border-radius:8px; border:1px solid #ddd; background:#fff; padding:4px;">
+                            <div style="font-size:0.76rem; color:#6E5D56; margin-top:0.35rem;">Presenta este código en sucursal para validar tu cita.</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        const btnAct = document.getElementById('mc-tab-activas');
+        const btnArc = document.getElementById('mc-tab-archivadas');
+        btnAct.onclick = () => {
+            activeTab = 'activas';
+            btnAct.style.background = '#8C5A3C'; btnAct.style.color = '#fff';
+            btnArc.style.background = '#F3EDE8'; btnArc.style.color = '#5A4A42';
+            renderList();
+        };
+        btnArc.onclick = () => {
+            activeTab = 'archivadas';
+            btnArc.style.background = '#8C5A3C'; btnArc.style.color = '#fff';
+            btnAct.style.background = '#F3EDE8'; btnAct.style.color = '#5A4A42';
+            renderList();
+        };
+
+        try {
+            const params = new URLSearchParams();
+            if (session.user.email) params.set('email', session.user.email);
+            if (session.user.id) params.set('cliente_id', session.user.id);
+            const res = await fetch('/api/citas/mias?' + params.toString());
+            const json = await res.json();
+            allUserCitas = (json && json.data) || [];
+            renderList();
+        } catch (err) {
+            bodyEl.innerHTML = '<div style="text-align:center; padding:1.5rem; color:#C62828;">No se pudieron cargar tus citas en este momento.</div>';
+        }
+    };
+
+document.addEventListener('DOMContentLoaded', () => {
+    YESSY_AUTH.init();
+    setTimeout(mountMyAppointmentsUI, 150);
+    setTimeout(mountMyAppointmentsUI, 600);
+});
 })();

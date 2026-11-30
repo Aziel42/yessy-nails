@@ -204,9 +204,10 @@
                                 <option value="cancelada">❌ Canceladas</option>
                                 <option value="archivada">📦 Archivadas</option>
                             </select>
-                            <button type="button" id="btn-toggle-archived" class="btn btn-secondary btn-sm" onclick="ADMIN_APP.toggleArchivedView()">
-                                📦 Ver Archivadas
-                            </button>
+                            <div style="display:inline-flex; background:#F3EDE8; padding:3px; border-radius:10px; border:1px solid var(--color-border);">
+                        <button type="button" id="tab-citas-activas" onclick="ADMIN_APP.setCitasTab('activas')" style="border:none; background:#fff; color:var(--color-text); font-weight:700; font-size:0.82rem; padding:0.4rem 0.85rem; border-radius:8px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.08);">📋 Citas Activas</button>
+                        <button type="button" id="tab-citas-archivadas" onclick="ADMIN_APP.setCitasTab('archivadas')" style="border:none; background:transparent; color:var(--color-text-muted); font-weight:600; font-size:0.82rem; padding:0.4rem 0.85rem; border-radius:8px; cursor:pointer;">📦 Archivadas</button>
+                    </div>
                         </div>
                     </div>
 

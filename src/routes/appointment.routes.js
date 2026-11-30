@@ -11,6 +11,7 @@ const router = Router();
 
 // ── Rutas públicas ──────────────────────────────────────────────
 router.get('/disponibilidad', AppointmentController.checkAvailability);
+router.get('/mias',           AppointmentController.getMine);
 router.post('/',              AppointmentController.create);
 
 // ── Rutas protegidas (admin) ────────────────────────────────────

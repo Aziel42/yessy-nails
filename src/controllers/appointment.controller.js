@@ -465,3 +465,21 @@ export async function validateQr(req, res) {
 }
 
 export default { getAll, getToday, checkAvailability, getById, validateQr, create, update, remove, verifyPending };
+
+/**
+ * GET /api/citas/mias?email=...&cliente_id=...
+ * Obtiene las citas activas e historial de la clienta autenticada.
+ */
+export async function getMine(req, res) {
+    try {
+        const email = sanitizeStr(req.query.email || '');
+        const clienteId = sanitizeStr(req.query.cliente_id || '');
+        if (!email && !clienteId) {
+            return errorResponse(res, 'Se requiere correo o identificador de cuenta.', 400);
+        }
+        const citas = await AppointmentModel.getClientAppointments({ email, clienteId });
+        return successResponse(res, citas, `${citas.length} cita(s) encontrada(s).`);
+    } catch (error) {
+        return errorResponse(res, 'Error al consultar tus citas.', 500, error.message);
+    }
+}
