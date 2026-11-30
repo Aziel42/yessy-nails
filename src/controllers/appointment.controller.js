@@ -474,10 +474,16 @@ export async function getMine(req, res) {
     try {
         const email = sanitizeStr(req.query.email || '');
         const clienteId = sanitizeStr(req.query.cliente_id || '');
-        if (!email && !clienteId) {
-            return errorResponse(res, 'Se requiere correo o identificador de cuenta.', 400);
+        const nombre = sanitizeStr(req.query.nombre || '');
+        const ids = String(req.query.ids || '')
+            .split(',')
+            .map(s => sanitizeStr(s))
+            .filter(Boolean);
+
+        if (!email && !clienteId && !nombre && ids.length === 0) {
+            return errorResponse(res, 'Se requiere correo, nombre o identificador de cuenta.', 400);
         }
-        const citas = await AppointmentModel.getClientAppointments({ email, clienteId });
+        const citas = await AppointmentModel.getClientAppointments({ email, clienteId, nombre, ids });
         return successResponse(res, citas, `${citas.length} cita(s) encontrada(s).`);
     } catch (error) {
         return errorResponse(res, 'Error al consultar tus citas.', 500, error.message);

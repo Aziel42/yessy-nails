@@ -414,25 +414,33 @@ export async function autoArchivePastAppointments() {
     }
 }
 
-export async function getClientAppointments({ email = '', clienteId = '' } = {}) {
+export async function getClientAppointments({ email = '', clienteId = '', nombre = '', ids = [] } = {}) {
     await autoArchivePastAppointments();
-    let query = supabaseAdmin
+    const { data, error } = await supabaseAdmin
         .from(TABLE)
         .select(SELECT_WITH_SERVICE)
         .order('fecha_cita', { ascending: false })
         .order('hora_cita', { ascending: false });
 
-    if (clienteId && email) {
-        query = query.or(`cliente_id.eq.${clienteId},correo_cliente.ilike.${email}`);
-    } else if (clienteId) {
-        query = query.eq('cliente_id', clienteId);
-    } else if (email) {
-        query = query.ilike('correo_cliente', email);
-    } else {
-        return [];
-    }
-
-    const { data, error } = await query;
     if (error) throw new Error(error.message);
-    return (data || []).map(flatten);
+
+    const normEmail = String(email || '').trim().toLowerCase();
+    const normId = String(clienteId || '').trim();
+    const normName = String(nombre || '').trim().toLowerCase();
+    const idSet = new Set((Array.isArray(ids) ? ids : []).map(x => String(x).trim()).filter(Boolean));
+
+    if (!normEmail && !normId && !normName && idSet.size === 0) return [];
+
+    return (data || [])
+        .map(flatten)
+        .filter(c => {
+            if (idSet.has(String(c.id))) return true;
+            if (normId && c.cliente_id && String(c.cliente_id).trim() === normId) return true;
+            if (normEmail && c.correo_cliente && String(c.correo_cliente).trim().toLowerCase() === normEmail) return true;
+            if (normName && normName.length >= 4 && c.nombre_cliente) {
+                const cName = String(c.nombre_cliente).trim().toLowerCase();
+                if (cName === normName || cName.includes(normName) || normName.includes(cName)) return true;
+            }
+            return false;
+        });
 }

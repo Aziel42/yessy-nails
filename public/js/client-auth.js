@@ -383,7 +383,13 @@
             const params = new URLSearchParams();
             if (session.user.email) params.set('email', session.user.email);
             if (session.user.id) params.set('cliente_id', session.user.id);
-            const res = await fetch('/api/citas/mias?' + params.toString());
+            const displayName = (typeof this.getDisplayName === 'function') ? this.getDisplayName() : '';
+            if (displayName && displayName !== 'Clienta') params.set('nombre', displayName);
+            try {
+                const localIds = JSON.parse(localStorage.getItem('yessy_my_appointment_ids') || '[]');
+                if (Array.isArray(localIds) && localIds.length) params.set('ids', localIds.join(','));
+            } catch (_) {}
+            const res = await fetch('/api/citas/mias?' + params.toString(), { cache: 'no-store' });
             const json = await res.json();
             allUserCitas = (json && json.data) || [];
             renderList();

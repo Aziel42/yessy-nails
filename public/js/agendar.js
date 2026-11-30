@@ -762,7 +762,9 @@ function initAppointmentForm() {
             folioTransferencia = `TARJETA-****${cardCheck.last4}`;
         }
 
+        const authSession = (window.YESSY_AUTH && typeof window.YESSY_AUTH.getSession === "function") ? window.YESSY_AUTH.getSession() : null;
         const payload = {
+            cliente_id: (authSession && authSession.user && authSession.user.id) ? authSession.user.id : null,
             nombre_cliente: nombreCliente,
             telefono_cliente: telefonoCliente,
             correo_cliente: correoCliente,   // campo principal que usa el controlador
@@ -793,6 +795,7 @@ function initAppointmentForm() {
             const result = await res.json();
 
             if (result.success && result.data) {
+                try { const prevIds = JSON.parse(localStorage.getItem("yessy_my_appointment_ids") || "[]"); if (result.data.id && !prevIds.includes(result.data.id)) { prevIds.push(result.data.id); localStorage.setItem("yessy_my_appointment_ids", JSON.stringify(prevIds)); } } catch (_) {}
                 // Obtener nombre del servicio
                 const optSelected = selectServicio.selectedOptions[0];
                 const servicioNombre = optSelected ? optSelected.getAttribute('data-name') : 'Servicio en Salón';
